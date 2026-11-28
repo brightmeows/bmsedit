@@ -93,9 +93,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5021bad279ff8bb3a532e26cce9d42a01b94bee08175cca080ee0af04360481"
+checksum = "b5e7af1d57687f7384bdd1157e5feaf9e90a107f9261c0a358451a900fa0323b"
 dependencies = [
  "bmsrs-bms-analysis",
  "bmsrs-bms-model",
@@ -116,9 +116,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-analysis"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41c83834ef2669e95e0b450c410254e3189d8c3b5d4af6d5fc882380c75bae56"
+checksum = "2acb0c2c44c3d1380f53215a9b83bd0092c20ec44ebe39defd2db299a6792ad4"
 dependencies = [
  "bmsrs-bms-syntax",
  "bmsrs-bms-values",
@@ -127,9 +127,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-model"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "495d39b685aa0c848da474809f68af29b52f48c799035e5ff555c3657b7990df"
+checksum = "c6db527174c0b0c9271b921f9c8d9cda0a5454d75511dfcfbbbe7e3c8d9b66df"
 dependencies = [
  "bmsrs-bms-values",
  "bmsrs-pipeline",
@@ -138,9 +138,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-parser"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3a96be848bb6e9cdc82651426cc0ff4f6e387ab1c192b699c92b4fe48db6de4"
+checksum = "a42904108fb124eadd0c628d8cd7aea9feaac096576f77cbfde34edaa296d4a5"
 dependencies = [
  "bmsrs-bms-model",
  "bmsrs-bms-source",
@@ -151,9 +151,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-processor"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7de9152264a780d6cc2eca1dad333fc11b44ad5a0c600fafbeded1ca2b4daaa"
+checksum = "00a8816af95cf3c9c45113b27c12cb5946648ca91bdf17e0d05609ef2ae960f6"
 dependencies = [
  "bmsrs-bms-model",
  "bmsrs-bms-values",
@@ -164,9 +164,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-source"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfc5ea1e3700cfabef9b361cdd4fac1190b126a11cfda58ea47c3b7f1d889566"
+checksum = "bc0f1f4d40045cce8378b66ec376e1836803059b9f63ff9391c594e1cf62fc33"
 dependencies = [
  "encoding_rs",
  "thiserror",
@@ -174,20 +174,21 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-syntax"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "26f2c04707fec5ca5a8965254b2c2eda078356ce00982384d0279d76d3b8dfb4"
+checksum = "a066e4c43f42e8288f688f9726c4ef3ad0d9a733bf53dbba85fcdf0b512cf162"
 dependencies = [
  "bmsrs-bms-source",
+ "bmsrs-pipeline",
  "rowan",
  "thiserror",
 ]
 
 [[package]]
 name = "bmsrs-bms-values"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83ae7f85997d5b8f6841cc6070d32715d5fdb3707e692eb8a6f25044f7b16c6a"
+checksum = "2a6b5028f16641030a5b14d537c21cc6a890d8c73669511fdfd8fbaa4661ead4"
 dependencies = [
  "bmsrs-bms-values-derive",
  "bmsrs-pipeline",
@@ -197,20 +198,20 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bms-values-derive"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f57d52bf51083727c432bc2acd94e10450db6536c9214cc722df11ddf9fed858"
+checksum = "01f5dcb01dffeaa85992fe5a6370c4752dda0be08835f17711e5155392728e5d"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "bmsrs-bms-writer"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2eb4899f7f3b1a6305075d8b03cc0a6d313c87bfe3bae47b9638c764ba148d1"
+checksum = "0053ad6b43acc3db0a0678d6982a7a06f2f355c1a12173f1cf15ee051971f8af"
 dependencies = [
  "bmsrs-bms-model",
  "bmsrs-bms-values",
@@ -218,9 +219,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bmson-model"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c87cb54cffaf97c67fd0aee5e4b77e04585471a6ef170682545e226fa54040c0"
+checksum = "4d6d524cf802111b60e7db4c7f8c2a0e345833d5e1a1b12e267e33a3435e06bd"
 dependencies = [
  "derive_more",
  "serde",
@@ -230,9 +231,9 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-bmson-processor"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c409585995ed0451051289677e2ed8cdbdda6f15993242419c5e45b66a04370"
+checksum = "4d4223df1ae10cabf6e0e13814a0035b7cdd4d8fb988c5f6581a62fb95c155f6"
 dependencies = [
  "bmsrs-bmson-model",
  "bmsrs-chart",
@@ -242,21 +243,21 @@ dependencies = [
 
 [[package]]
 name = "bmsrs-chart"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "909fc232b1fcde142aa7513a88466c68e8fe762abb4aa075c5ac7aae70cc6229"
+checksum = "c1a8d8d3c009d825c58c732fbbc498f85127ae05ac964b9304f296902bc137fc"
 
 [[package]]
 name = "bmsrs-pipeline"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25e636361a0f570307413d2dd9d4f1ad11976e4218931c884ba9abc7a9112598"
+checksum = "02764dd45d9014beb2e941d22a74cd677c3bf41621fed32b540a9914723d7519"
 
 [[package]]
 name = "bmsrs-player"
-version = "0.0.2"
+version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03c9b40c00e414a338e92e4825a0974ac1c9237e709d3bc43b0bfe91622e66e3"
+checksum = "aaa42bcee7ca4bdad2db551b4aaf547708af4b14762fd9d964e4dbcc752ebfdc"
 dependencies = [
  "bmsrs-chart",
 ]
@@ -317,9 +318,9 @@ dependencies = [
 
 [[package]]
 name = "clap"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946"
+checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
 dependencies = [
  "clap_builder",
  "clap_derive",
@@ -327,9 +328,9 @@ dependencies = [
 
 [[package]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d"
+checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
 dependencies = [
  "anstream",
  "anstyle",
@@ -339,14 +340,14 @@ dependencies = [
 
 [[package]]
 name = "clap_derive"
-version = "4.6.7"
+version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9c751b79415d4e559e3d1fcf128e09e720eb673a06d26cf6f392d37d75b66e0"
+checksum = "b4c174f11f949b9ca8c60580925e282b9cbd5454750e506f08648b2038080cd7"
 dependencies = [
  "heck",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -417,7 +418,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "strsim",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -428,7 +429,7 @@ checksum = "2ac7135c3ef02b2f7833bbeb1be5ba7f966dcde8a87c6b87f65a778d71a02785"
 dependencies = [
  "darling_core",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -450,7 +451,7 @@ dependencies = [
  "defmt-parser",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -834,9 +835,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rand"
-version = "0.10.3"
+version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
+checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
 dependencies = [
  "chacha20",
  "getrandom",
@@ -866,7 +867,7 @@ checksum = "92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -966,7 +967,7 @@ checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1012,7 +1013,7 @@ dependencies = [
  "darling",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1052,9 +1053,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.9"
+version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d78c8dee4c7bf0e14673097256fed6142ce9d3b85a408189d07482442145823b"
+checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1084,7 +1085,7 @@ checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1179,7 +1180,7 @@ dependencies = [
  "bumpalo",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
  "wasm-bindgen-shared",
 ]
 
