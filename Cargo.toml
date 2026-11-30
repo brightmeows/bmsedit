@@ -6,7 +6,6 @@ license = "Apache-2.0"
 description = "BMS/BMSON chart editing CLI for LLMs"
 repository = "https://github.com/brightmeows/bmsedit"
 authors = ["白喵斯 <brightmeows@163.com>"]
-homepage = "https://github.com/brightmeows/bmsedit"
 keywords = ["bms", "bmson", "rhythm-game", "cli"]
 categories = ["command-line-utilities", "multimedia::encoding"]
 rust-version = "1.95"
