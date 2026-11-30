@@ -16,9 +16,7 @@ fn temp_chart(name: &str, content: &str) -> std::path::PathBuf {
     let Ok(mut file) = std::fs::File::create(&path) else {
         panic!("create temp file");
     };
-    if file.write_all(content.as_bytes()).is_err() {
-        panic!("write temp file");
-    }
+    assert!(file.write_all(content.as_bytes()).is_ok(), "write temp file");
     path
 }
 
