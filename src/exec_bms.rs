@@ -6,12 +6,14 @@
 //! `BmsWriter` 走兜底重写。
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::path::Path;
 use std::str::FromStr as _;
 
-use bmsrs::raw::model::Bms;
-use bmsrs::raw::model::MessagesBuilder;
-use bmsrs::raw::values::{BmsBase, BmsChannel, BmsMessage, BmsToken};
+use bmsrs::raw::bms::model::MessagesBuilder;
+use bmsrs::raw::bms::model::{Bms, WavSource};
+use bmsrs::raw::bms::values::{BmsBase, BmsChannel, BmsMessage, BmsToken};
+use bmsrs::raw::source::LineEdit;
 use serde::Serialize;
 
 use crate::cli::{self, Spot};
@@ -187,7 +189,7 @@ pub fn info(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEditError
         long_notes: bms.messages.long_note_events.len(),
         mines: bms.messages.mine_events.len(),
         measures: bms.messages.raw().keys().next_back().copied().unwrap_or(0) + 1,
-        wav_defs: bms.audio.wav_files.len(),
+        wav_defs: bms.audio.wav_sources.len(),
         bmp_defs: bms.visual.bmp_files.len(),
     };
     let human = format!(
@@ -383,7 +385,7 @@ pub fn notes_list(
 /// 追加一条音符输出（lane 还原失败时跳过）。
 fn push_note_out(
     notes: &mut Vec<NoteOut>,
-    position: bmsrs::raw::model::Position,
+    position: bmsrs::raw::bms::model::Position,
     player: u8,
     lane_byte: u8,
     def: &str,
@@ -514,12 +516,12 @@ fn normalize_def(def: &str) -> String {
 fn parse_note_channel(channel: &str) -> BmsChannel {
     lane_map::parse_channel(channel)
         .or_else(|| {
-            bmsrs::raw::values::ChannelIndex::from_str(channel)
+            bmsrs::raw::bms::values::ChannelIndex::from_str(channel)
                 .ok()
                 .map(BmsChannel::Unknown)
         })
         .unwrap_or_else(|| {
-            BmsChannel::Unknown(bmsrs::raw::values::ChannelIndex::from_valid(*b"ZZ"))
+            BmsChannel::Unknown(bmsrs::raw::bms::values::ChannelIndex::from_valid(*b"ZZ"))
         })
 }
 
@@ -885,14 +887,10 @@ pub fn timing_length(
         let body = format_bpm(value);
         let line_text = format!("#{measure:03}02:{body}");
         if let Some((index, _)) = doc.message_lines(measure, "02").first() {
-            doc.document
-                .replace_content(*index, &line_text)
-                .map_err(|err| BmsEditError::Usage(format!("replace line: {err}")))?;
+            doc.apply_edits(&[LineEdit::replace_content(*index, line_text)])?;
         } else {
             let at = doc.insert_position(measure, "02");
-            doc.document
-                .insert_line(at, &line_text)
-                .map_err(|err| BmsEditError::Usage(format!("insert line: {err}")))?;
+            doc.apply_edits(&[LineEdit::insert(at, line_text)])?;
         }
         doc.commit(file, move |bms| {
             let found = bms
@@ -912,11 +910,12 @@ pub fn timing_length(
             &doc.warnings,
         );
     } else {
-        for (index, _) in doc.message_lines(measure, "02") {
-            doc.document
-                .remove_line(index)
-                .map_err(|err| BmsEditError::Usage(format!("remove line: {err}")))?;
-        }
+        let edits = doc
+            .message_lines(measure, "02")
+            .into_iter()
+            .map(|(index, _)| LineEdit::remove(index))
+            .collect::<Vec<_>>();
+        doc.apply_edits(&edits)?;
         doc.commit(file, |_| Ok(()))?;
         out.result(
             format!("measure {measure} length definition removed"),
@@ -1075,11 +1074,11 @@ pub fn defs_list(file: &Path, seed: u64, kind: &str, out: &mut Output) -> Result
         "wav" => doc
             .bms
             .audio
-            .wav_files
+            .wav_sources
             .iter()
-            .map(|(id, filename)| DefOut {
+            .map(|(id, source)| DefOut {
                 id: id.to_string(),
-                file: filename.clone(),
+                file: source.file().unwrap_or_default().to_owned(),
                 references: refs.get(&id.to_string()).copied().unwrap_or(0),
             })
             .collect(),
@@ -1143,7 +1142,11 @@ pub fn defs_rename(
     let mut doc = load(file, seed)?;
     let (from_up, to_up) = (normalize_def(from), normalize_def(to));
     let exists = match kind {
-        "wav" => doc.bms.audio.wav_files.contains_key(&wav_index(&from_up)?),
+        "wav" => doc
+            .bms
+            .audio
+            .wav_sources
+            .contains_key(&wav_index(&from_up)?),
         _ => doc.bms.visual.bmp_files.contains_key(&bmp_index(&from_up)?),
     };
     if !exists {
@@ -1157,10 +1160,11 @@ pub fn defs_rename(
         "wav" => doc
             .bms
             .audio
-            .wav_files
+            .wav_sources
             .get(&wav_index(&from_up)?)
-            .cloned()
-            .unwrap_or_default(),
+            .and_then(WavSource::file)
+            .unwrap_or_default()
+            .to_owned(),
         _ => doc
             .bms
             .visual
@@ -1197,14 +1201,14 @@ fn check_kind(kind: &str) -> Result<(), BmsEditError> {
 }
 
 /// 构造 WAV 定义索引。
-fn wav_index(id: &str) -> Result<bmsrs::raw::values::WavIndex, BmsEditError> {
-    bmsrs::raw::values::WavIndex::from_str(id)
+fn wav_index(id: &str) -> Result<bmsrs::raw::bms::values::WavIndex, BmsEditError> {
+    bmsrs::raw::bms::values::WavIndex::from_str(id)
         .map_err(|_err| BmsEditError::Usage(format!("invalid def id `{id}`")))
 }
 
 /// 构造 BMP 定义索引。
-fn bmp_index(id: &str) -> Result<bmsrs::raw::values::BmpIndex, BmsEditError> {
-    bmsrs::raw::values::BmpIndex::from_str(id)
+fn bmp_index(id: &str) -> Result<bmsrs::raw::bms::values::BmpIndex, BmsEditError> {
+    bmsrs::raw::bms::values::BmpIndex::from_str(id)
         .map_err(|_err| BmsEditError::Usage(format!("invalid def id `{id}`")))
 }
 
@@ -1229,10 +1233,8 @@ fn replace_value_everywhere(doc: &mut BmsDoc, from: &str, to: &str) -> Result<()
                 }
             })
             .collect();
-        let text = format!("#{}:{new_body}", msg.addr);
-        doc.document
-            .replace_content(index, &text)
-            .map_err(|err| BmsEditError::Usage(format!("replace line: {err}")))?;
+        let text = format!("#{}:{new_body}", msg.addr());
+        doc.apply_edits(&[LineEdit::replace_content(index, text)])?;
     }
     Ok(())
 }
@@ -1254,9 +1256,9 @@ pub fn defs_dedup(
         "wav" => doc
             .bms
             .audio
-            .wav_files
+            .wav_sources
             .iter()
-            .map(|(id, name)| (id.to_string(), name.clone()))
+            .map(|(id, source)| (id.to_string(), source.file().unwrap_or_default().to_owned()))
             .collect(),
         _ => doc
             .bms
@@ -1315,9 +1317,9 @@ pub fn defs_compact(
         "wav" => doc
             .bms
             .audio
-            .wav_files
+            .wav_sources
             .iter()
-            .map(|(id, name)| (id.to_string(), name.clone()))
+            .map(|(id, source)| (id.to_string(), source.file().unwrap_or_default().to_owned()))
             .collect(),
         _ => doc
             .bms
@@ -1376,14 +1378,14 @@ fn defs_compact_via_rewrite(
     rebuild_raw(&mut bms, &raw)?;
     let rename_map: BTreeMap<String, String> = remap.iter().cloned().collect();
     if kind == "wav" {
-        let old = bms.audio.wav_files.clone();
-        bms.audio.wav_files.clear();
+        let old = bms.audio.wav_sources.clone();
+        bms.audio.wav_sources.clear();
         for (id, name) in old {
             let new_id = rename_map
                 .get(&id.to_string())
                 .cloned()
                 .unwrap_or_else(|| id.to_string());
-            bms.audio.wav_files.insert(wav_index(&new_id)?, name);
+            bms.audio.wav_sources.insert(wav_index(&new_id)?, name);
         }
     } else {
         let old = bms.visual.bmp_files.clone();
@@ -1396,15 +1398,15 @@ fn defs_compact_via_rewrite(
             bms.visual.bmp_files.insert(bmp_index(&new_id)?, name);
         }
     }
-    let text = bmsrs::raw::writer::BmsWriter::write(&bms);
+    let text = bmsrs::raw::bms::writer::Writer::write(&bms);
     let rebuilt = BmsDoc::from_bytes(text.clone().into_bytes(), seed)?;
     let before_count = if kind == "wav" {
-        doc.bms.audio.wav_files.len()
+        doc.bms.audio.wav_sources.len()
     } else {
         doc.bms.visual.bmp_files.len()
     };
     let after_count = if kind == "wav" {
-        rebuilt.bms.audio.wav_files.len()
+        rebuilt.bms.audio.wav_sources.len()
     } else {
         rebuilt.bms.visual.bmp_files.len()
     };
@@ -1452,9 +1454,9 @@ pub fn measure_insert(
     let doc = load(file, seed)?;
     let mut bms = doc.bms;
     shift_measures(&mut bms, at, i32::from(count))?;
-    let text = bmsrs::raw::writer::BmsWriter::write(&bms);
+    let text = bmsrs::raw::bms::writer::Writer::write(&bms);
     let rebuilt = BmsDoc::from_bytes(text.into_bytes(), seed)?;
-    let out_text = bmsrs::raw::writer::BmsWriter::write(&rebuilt.bms);
+    let out_text = bmsrs::raw::bms::writer::Writer::write(&rebuilt.bms);
     atomic_write_text(file, &out_text)?;
     out.result(
         format!("inserted {count} measure(s) before {at}"),
@@ -1492,9 +1494,9 @@ pub fn measure_remove(
     }
     rebuild_raw(&mut bms, &raw)?;
     shift_measures(&mut bms, at.saturating_add(count), -i32::from(count))?;
-    let text = bmsrs::raw::writer::BmsWriter::write(&bms);
+    let text = bmsrs::raw::bms::writer::Writer::write(&bms);
     let rebuilt = BmsDoc::from_bytes(text.into_bytes(), seed)?;
-    let out_text = bmsrs::raw::writer::BmsWriter::write(&rebuilt.bms);
+    let out_text = bmsrs::raw::bms::writer::Writer::write(&rebuilt.bms);
     atomic_write_text(file, &out_text)?;
     out.result(
         format!("removed {count} measure(s) from {at}"),
@@ -1581,11 +1583,11 @@ fn shift_measures(bms: &mut Bms, from: u16, delta: i32) -> Result<(), BmsEditErr
                 reason = "measure numbers are within u16 range after clamping"
             )]
             let new_measure = (i32::from(measure) + delta).max(0) as u16;
-            event.position = bmsrs::raw::model::Position::new(
-                new_measure,
-                event.position.numer(),
-                event.position.denom(),
-            );
+            let Some(denom) = NonZeroU32::new(event.position.denom()) else {
+                continue;
+            };
+            event.position =
+                bmsrs::raw::bms::model::Position::new(new_measure, event.position.numer(), denom);
         }
     }
     Ok(())
@@ -1674,9 +1676,9 @@ pub fn transform_mirror(file: &Path, seed: u64, out: &mut Output) -> Result<(), 
         swap_raw_channels(&mut raw, *a, *b);
     }
     rebuild_raw(&mut bms, &raw)?;
-    let text = bmsrs::raw::writer::BmsWriter::write(&bms);
+    let text = bmsrs::raw::bms::writer::Writer::write(&bms);
     let rebuilt = BmsDoc::from_bytes(text.into_bytes(), seed)?;
-    let out_text = bmsrs::raw::writer::BmsWriter::write(&rebuilt.bms);
+    let out_text = bmsrs::raw::bms::writer::Writer::write(&rebuilt.bms);
     atomic_write_text(file, &out_text)?;
     out.result(
         format!(
@@ -1766,10 +1768,8 @@ pub fn transform_sparsify(
         if new_body == before {
             continue;
         }
-        let text = format!("#{}:{new_body}", msg.addr);
-        doc.document
-            .replace_content(index, &text)
-            .map_err(|err| BmsEditError::Usage(format!("replace line: {err}")))?;
+        let text = format!("#{}:{new_body}", msg.addr());
+        doc.apply_edits(&[LineEdit::replace_content(index, text)])?;
     }
     if removed == 0 {
         return Err(BmsEditError::Usage(
@@ -1792,13 +1792,18 @@ pub fn transform_sparsify(
 /// 文件读取、解析或编辑验证失败时返回 [`BmsEditError`]。
 pub fn validate(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEditError> {
     let doc = load(file, seed)?;
-    let processed = bmsrs::raw::processor::BmsProcessor::process::<
-        bmsrs::raw::processor::layout::Bme,
-    >(&doc.bms)
+    let processed = bmsrs::raw::bms::processor::Processor::process_with(
+        &doc.bms,
+        bmsrs::raw::bms::processor::layout::Bme,
+    )
     .map_err(|err| BmsEditError::Parse(format!("process: {err}")))?;
     // 0.0.1 起事件排序与引用完整性检查移入 `ChartData::new` 构造期，
     // `process` 成功即代表校验通过，无需单独的 validate 调用。
-    let warnings: Vec<String> = processed.warnings.iter().map(ToString::to_string).collect();
+    let warnings: Vec<String> = processed
+        .diagnostics
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     let human = format!("valid ({} warning(s))", warnings.len());
     out.result(human, &serde_json::json!({ "valid": true }), &warnings);
     Ok(())
@@ -1814,11 +1819,14 @@ pub fn lint(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEditError
     let bms = &doc.bms;
     let refs = reference_counts(&doc);
     let mut findings: Vec<serde_json::Value> = Vec::new();
-    for (id, name) in &bms.audio.wav_files {
+    for (id, source) in &bms.audio.wav_sources {
         if refs.get(&id.to_string()).copied().unwrap_or(0) == 0 {
             findings.push(serde_json::json!({
                 "kind": "unused-def",
-                "detail": format!("wav {id} -> {name} is never referenced"),
+                "detail": format!(
+                    "wav {id} -> {} is never referenced",
+                    source.file().unwrap_or_default()
+                ),
             }));
         }
     }

@@ -7,13 +7,13 @@
 
 use std::path::{Path, PathBuf};
 
-use bmsrs::raw::model::Bms;
-use bmsrs::raw::parser::{
-    BmsParseWarning, BmsParseWarningKind, BmsParser, ErrorStrategy, LineToken, tokenize_lines,
+use bmsrs::raw::bms::model::Bms;
+use bmsrs::raw::bms::parser::{
+    BmsParser, Diagnostic as BmsParseWarning, DiagnosticKind as BmsParseWarningKind, LineToken,
 };
-use bmsrs::raw::source::{Document, DocumentOptions};
-use bmsrs::raw::syntax::SourceFile;
-use bmsrs::raw::values::{BmsHeader, BmsMessage, BmsToken};
+use bmsrs::raw::bms::syntax::SourceFile;
+use bmsrs::raw::bms::values::{BmsHeader, BmsMessage, BmsToken};
+use bmsrs::raw::source::{Document, LineEdit};
 
 /// 提取头部命令名与值（总枚举分发到子枚举的 derive 格式化）。
 #[must_use]
@@ -26,6 +26,8 @@ pub fn header_name_value(header: &BmsHeader) -> (String, String) {
         BmsHeader::Gameplay(h) => h.format_header(),
         BmsHeader::Display(h) => h.format_header(),
         BmsHeader::Metadata(h) => h.format_header(),
+        BmsHeader::Kaleid(h) => h.format_header(),
+        BmsHeader::Conditional(h) => h.format_header(),
         BmsHeader::Fallback(h) => (h.command.clone(), h.value.clone()),
     }
 }
@@ -59,15 +61,12 @@ impl BmsDoc {
     ///
     /// 控制流结构不合法时返回 [`BmsEditError::Parse`]。
     pub fn from_bytes(bytes: Vec<u8>, seed: u64) -> Result<Self, BmsEditError> {
-        let document = Document::from_bytes_with(bytes, &DocumentOptions::default());
+        let document = Document::from_bytes(bytes);
         let parse = SourceFile::parse_document(&document);
-        let line_tokens = tokenize_lines(&parse.source_file());
+        let line_tokens = BmsParser::tokenize_lines(&parse.source_file());
         let mut rng = StdRng::seed_from_u64(seed);
-        let document_result = BmsParser::parse_document(
-            &document,
-            |max| rng.random_range(1..=max),
-            ErrorStrategy::CollectAll,
-        );
+        let document_result =
+            BmsParser::parse_document(&document, &mut |max| rng.random_range(1..=max));
         let (bms, mut warnings) =
             match document_result {
                 Ok(parsed_document) => (
@@ -81,7 +80,7 @@ impl BmsDoc {
                 Err(warning) if matches!(warning.kind, BmsParseWarningKind::Decode(_)) => {
                     // 保留旧行为：坏编码行跳过，其余行继续构建。
                     let mut fallback_rng = StdRng::seed_from_u64(seed);
-                    let fallback_parsed = BmsParser::parse(&parse.source_file(), |max| {
+                    let fallback_parsed = BmsParser::parse(&parse.source_file(), &mut |max| {
                         fallback_rng.random_range(1..=max)
                     });
                     let mut warnings = vec![format_warning(&warning)];
@@ -114,6 +113,22 @@ impl BmsDoc {
             source,
         })?;
         Self::from_bytes(bytes, seed)
+    }
+
+    /// 应用一批行编辑；任何一处越界或不可编码时整批失败。
+    ///
+    /// # Errors
+    ///
+    /// 行编辑失败时返回 [`BmsEditError::Usage`]。
+    pub(crate) fn apply_edits(&mut self, edits: &[LineEdit]) -> Result<(), BmsEditError> {
+        if edits.is_empty() {
+            return Ok(());
+        }
+        self.document = self
+            .document
+            .edit(edits)
+            .map_err(|err| BmsEditError::Usage(format!("edit document: {err}")))?;
+        Ok(())
     }
 
     /// 提交一次编辑：重新解析、运行后验检查、原子写回。
@@ -197,48 +212,30 @@ impl BmsDoc {
                 .find(|(slot, _)| *slot == i)
                 .map_or("00", |(_, v)| v.as_str())
         }));
+        let lines = self.message_lines(measure, channel);
         if body.chars().all(|c| c == '0') {
             // 全空组：删除既有行，不落新行。
-            let lines = self.message_lines(measure, channel);
-            for (index, _) in lines.into_iter().rev() {
-                self.document
-                    .remove_line(index)
-                    .map_err(|err| BmsEditError::Usage(format!("remove line: {err}")))?;
-            }
-            return Ok(());
+            let edits = lines
+                .into_iter()
+                .map(|(index, _)| LineEdit::remove(index))
+                .collect::<Vec<_>>();
+            return self.apply_edits(&edits);
         }
-        let lines = self.message_lines(measure, channel);
-        match lines.as_slice() {
-            [] => {
-                let text = line_text(measure, channel, &body);
-                let at = self.insert_position(measure, channel);
-                self.document
-                    .insert_line(at, &text)
-                    .map_err(|err| BmsEditError::Usage(format!("insert line: {err}")))?;
-            }
-            [(first, _)] => {
-                let text = line_text(measure, channel, &body);
-                self.document
-                    .replace_content(*first, &text)
-                    .map_err(|err| BmsEditError::Usage(format!("replace line: {err}")))?;
-            }
+        let text = line_text(measure, channel, &body);
+        let edits = match lines.as_slice() {
+            [] => vec![LineEdit::insert(
+                self.insert_position(measure, channel),
+                text,
+            )],
+            [(first, _)] => vec![LineEdit::replace_content(*first, text)],
             [(first, _), rest @ ..] => {
                 // 多行组退化为局部重写：完整映射写入首行，其余行删除。
-                let text = line_text(measure, channel, &body);
-                self.document
-                    .replace_content(*first, &text)
-                    .map_err(|err| BmsEditError::Usage(format!("replace line: {err}")))?;
-                // 行索引删除后位移：先收集原索引再降序删除。
-                let mut doomed: Vec<usize> = rest.iter().map(|(index, _)| *index).collect();
-                doomed.sort_unstable();
-                for index in doomed.into_iter().rev() {
-                    self.document
-                        .remove_line(index)
-                        .map_err(|err| BmsEditError::Usage(format!("remove line: {err}")))?;
-                }
+                let mut edits = vec![LineEdit::replace_content(*first, text)];
+                edits.extend(rest.iter().map(|(index, _)| LineEdit::remove(*index)));
+                edits
             }
-        }
-        Ok(())
+        };
+        self.apply_edits(&edits)
     }
 
     /// 替换或插入一行头部命令。
@@ -271,19 +268,11 @@ impl BmsDoc {
             }
         }
         let text = format!("#{command} {value}");
-        match header_line {
-            Some(at) => {
-                self.document
-                    .replace_content(at, &text)
-                    .map_err(|err| BmsEditError::Usage(format!("replace header: {err}")))?;
-            }
-            None => {
-                self.document
-                    .insert_line(0, &text)
-                    .map_err(|err| BmsEditError::Usage(format!("insert header: {err}")))?;
-            }
-        }
-        Ok(())
+        let edits = match header_line {
+            Some(at) => vec![LineEdit::replace_content(at, text)],
+            None => vec![LineEdit::insert(0, text)],
+        };
+        self.apply_edits(&edits)
     }
 
     /// 删除一行头部命令（命令名大小写不敏感）；不存在时静默返回。
@@ -308,9 +297,7 @@ impl BmsDoc {
             }
         }
         if let Some(index) = found {
-            self.document
-                .remove_line(index)
-                .map_err(|err| BmsEditError::Usage(format!("remove header: {err}")))?;
+            self.apply_edits(&[LineEdit::remove(index)])?;
         }
         Ok(())
     }
@@ -505,6 +492,6 @@ fn format_warning(warning: &BmsParseWarning) -> String {
     match &warning.kind {
         BmsParseWarningKind::Tokenize(error) => format!("line {}: skipped ({error})", warning.line),
         BmsParseWarningKind::Decode(error) => format!("line {}: {error}", warning.line),
-        BmsParseWarningKind::Syntax(message) => format!("line {}: {message}", warning.line),
+        BmsParseWarningKind::Cst { message, .. } => format!("line {}: {message}", warning.line),
     }
 }

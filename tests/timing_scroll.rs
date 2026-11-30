@@ -1,3 +1,4 @@
+#![expect(clippy::expect_used, reason = "test fixture helpers")]
 //! scroll 事件编辑的集成测试（BMS 与 bmson 双侧）。
 
 use std::io::Write as _;

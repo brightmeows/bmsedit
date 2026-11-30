@@ -1,6 +1,6 @@
 //! bmson 后端命令执行。
 //!
-//! bmson 是 JSON 格式：编辑落在 `bmsrs::raw::bmson_model::Bmson`（v2 root schema）
+//! bmson 是 JSON 格式：编辑落在 `bmsrs::raw::bmson::model::Bmson`（v2 root schema）
 //! 的结构体字段上，写回经 serde 全量序列化；v0/v1 文件升版为 v2。
 //!
 //! # 借用模型
@@ -13,8 +13,8 @@
 
 use std::path::Path;
 
-use bmsrs::raw::bmson_model::SoundChannel;
-use bmsrs::raw::bmson_model::{Bmson, NoteEvent};
+use bmsrs::raw::bmson::model::SoundChannel;
+use bmsrs::raw::bmson::model::{Bmson, NoteEvent};
 use serde::Serialize;
 
 use crate::cli::{self, Spot};
@@ -26,23 +26,7 @@ use crate::output::Output;
 fn parse(bytes: &[u8]) -> Result<Bmson, BmsEditError> {
     let json = std::str::from_utf8(bytes)
         .map_err(|err| BmsEditError::Parse(format!("not UTF-8: {err}")))?;
-    match bmsrs::raw::bmson_model::DetectedVersion::detect(json) {
-        Ok(bmsrs::raw::bmson_model::DetectedVersion::V2) => {
-            serde_json::from_str(json).map_err(|err| BmsEditError::Parse(err.to_string()))
-        }
-        Ok(bmsrs::raw::bmson_model::DetectedVersion::V1) => {
-            let v1: bmsrs::raw::bmson_model::v1::Bmson =
-                serde_json::from_str(json).map_err(|err| BmsEditError::Parse(err.to_string()))?;
-            Ok(Bmson::from(v1))
-        }
-        Ok(bmsrs::raw::bmson_model::DetectedVersion::V0) => {
-            let v0: bmsrs::raw::bmson_model::v0::Bmson =
-                serde_json::from_str(json).map_err(|err| BmsEditError::Parse(err.to_string()))?;
-            let v2 = Bmson::try_from(v0).map_err(|err| BmsEditError::Parse(err.to_string()))?;
-            Ok(v2)
-        }
-        Err(err) => Err(BmsEditError::Parse(err.to_string())),
-    }
+    Bmson::from_json(json).map_err(|err| BmsEditError::Parse(err.to_string()))
 }
 
 /// 原子写文本。
@@ -218,7 +202,7 @@ mod xmap {
 
     /// lane → bmson `x`。
     pub fn to_x(
-        bmson: &bmsrs::raw::bmson_model::Bmson,
+        bmson: &bmsrs::raw::bmson::model::Bmson,
         lane: LaneRef,
     ) -> Result<u64, BmsEditError> {
         let is_popn = is_popn_hint(bmson);
@@ -239,7 +223,7 @@ mod xmap {
     }
 
     /// bmson `x` → lane。
-    pub fn from_x(bmson: &bmsrs::raw::bmson_model::Bmson, x: u64) -> Option<LaneRef> {
+    pub fn from_x(bmson: &bmsrs::raw::bmson::model::Bmson, x: u64) -> Option<LaneRef> {
         if is_popn_hint(bmson) {
             LaneRef::from_bmson_popn_x(x)
         } else {
@@ -248,10 +232,10 @@ mod xmap {
     }
 
     /// 是否为 popn 系模式提示。
-    pub const fn is_popn_hint(bmson: &bmsrs::raw::bmson_model::Bmson) -> bool {
+    pub const fn is_popn_hint(bmson: &bmsrs::raw::bmson::model::Bmson) -> bool {
         matches!(
             bmson.chart_data.mode_hint,
-            bmsrs::raw::bmson_model::ModeHint::Popn5k | bmsrs::raw::bmson_model::ModeHint::Popn9k
+            bmsrs::raw::bmson::model::ModeHint::Popn5k | bmsrs::raw::bmson::model::ModeHint::Popn9k
         )
     }
 
@@ -926,7 +910,7 @@ pub fn timing_bpm(file: &Path, bpm: f64, out: &mut Output) -> Result<(), BmsEdit
             event.bpm = bpm;
         } else {
             let mut events = std::mem::take(&mut bmson.chart_data.bpm_events);
-            events.insert(0, bmsrs::raw::bmson_model::BpmEvent { y: 0, bpm });
+            events.insert(0, bmsrs::raw::bmson::model::BpmEvent { y: 0, bpm });
             bmson.chart_data.bpm_events = events;
         }
         Ok(())
@@ -956,7 +940,7 @@ pub fn timing_stop_add(
         bmson
             .chart_data
             .stop_events
-            .push(bmsrs::raw::bmson_model::StopEvent {
+            .push(bmsrs::raw::bmson::model::StopEvent {
                 y,
                 duration: duration_pulse,
             });
@@ -1308,7 +1292,7 @@ pub fn lint(file: &Path, out: &mut Output) -> Result<(), BmsEditError> {
         // beat 模式的 x 越界。
         if !matches!(
             bmson.chart_data.mode_hint,
-            bmsrs::raw::bmson_model::ModeHint::Popn5k | bmsrs::raw::bmson_model::ModeHint::Popn9k
+            bmsrs::raw::bmson::model::ModeHint::Popn5k | bmsrs::raw::bmson::model::ModeHint::Popn9k
         ) {
             for channel in &bmson.chart_data.sound_channels {
                 for note in &channel.note_events {
@@ -1354,7 +1338,7 @@ pub fn timing_scroll_add(
         let y = spot_to_y(bmson, spot.measure, spot.pos)?;
         bmson
             .scroll_events
-            .push(bmsrs::raw::bmson_model::ScrollEvent { y, rate });
+            .push(bmsrs::raw::bmson::model::ScrollEvent { y, rate });
         bmson.scroll_events.sort_by_key(|event| event.y);
         Ok(())
     })?;
