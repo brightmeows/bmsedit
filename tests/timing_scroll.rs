@@ -1,4 +1,3 @@
-#![expect(clippy::expect_used, reason = "test fixture helpers")]
 //! scroll 事件编辑的集成测试（BMS 与 bmson 双侧）。
 
 use std::io::Write as _;
@@ -14,8 +13,12 @@ const fn silent() -> Output {
 fn temp_chart(name: &str, content: &str) -> std::path::PathBuf {
     let mut path = std::env::temp_dir();
     path.push(format!("bmsedit-scroll-{name}-{}", std::process::id()));
-    let mut file = std::fs::File::create(&path).expect("create temp file");
-    file.write_all(content.as_bytes()).expect("write");
+    let Ok(mut file) = std::fs::File::create(&path) else {
+        panic!("create temp file");
+    };
+    if file.write_all(content.as_bytes()).is_err() {
+        panic!("write temp file");
+    }
     path
 }
 
