@@ -19,8 +19,11 @@ fn noncanonical_message_line_is_writable() {
     let Some((index, _)) = lines.first() else {
         panic!("message line should be indexed");
     };
-    doc.document
-        .replace_content(*index, "#1:0202")
+    doc.document = doc
+        .document
+        .edit(&[bmsrs::raw::source::LineEdit::replace_content(
+            *index, "#1:0202",
+        )])
         .expect("replace");
     assert_eq!(doc.document.render(), b"#1:0202\n");
 }
