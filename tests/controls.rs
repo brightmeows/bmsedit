@@ -9,7 +9,7 @@ fn setrandom_selects_fixed_branch() {
         1,
     )
     .expect("parse");
-    assert_eq!(doc.bms.metadata.title.as_deref(), Some("A"));
+    assert_eq!(doc.bms.metadata().title(), Some("A"));
 }
 
 #[test]

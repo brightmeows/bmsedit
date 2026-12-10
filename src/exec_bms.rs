@@ -12,7 +12,9 @@ use std::str::FromStr as _;
 
 use bmsrs::raw::bms::model::MessagesBuilder;
 use bmsrs::raw::bms::model::{Bms, WavSource};
-use bmsrs::raw::bms::values::{BmsBase, BmsChannel, BmsMessage, BmsToken};
+use bmsrs::raw::bms::values::{
+    BmsBase, BmsChannel, BmsHeaderResDefAudio, BmsHeaderResDefVisual, BmsMessage, BmsToken,
+};
 use bmsrs::raw::source::LineEdit;
 use serde::Serialize;
 
@@ -179,18 +181,18 @@ pub fn info(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEditError
         .collect();
     let chart_info = ChartInfoOut {
         format: "bms",
-        title: bms.metadata.title.clone(),
-        artist: bms.metadata.artist.clone(),
-        genre: bms.metadata.genre.clone(),
-        bpm: bms.timing.bpm,
+        title: bms.metadata().title().map(str::to_owned),
+        artist: bms.metadata().artist().map(str::to_owned),
+        genre: bms.metadata().genre().map(str::to_owned),
+        bpm: bms.timing().bpm(),
         keys: lane_map::infer_keys(lanes),
         notes: bms.messages.note_events.len(),
         bgm_notes: bms.messages.bgm_events.len(),
         long_notes: bms.messages.long_note_events.len(),
         mines: bms.messages.mine_events.len(),
         measures: bms.messages.raw().keys().next_back().copied().unwrap_or(0) + 1,
-        wav_defs: bms.audio.wav_sources.len(),
-        bmp_defs: bms.visual.bmp_files.len(),
+        wav_defs: bms.audio().wav_sources().len(),
+        bmp_defs: bms.visual().bmp_files().len(),
     };
     let human = format!(
         "title: {}\nartist: {}\ngenre: {}\nbpm: {}\nkeys: {}\nnotes: {} (bgm {}, ln {}, mine {})\nmeasures: {}\ndefs: {} wav / {} bmp",
@@ -775,7 +777,7 @@ pub fn timing_list(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEd
             value: format!("{}ms", event.duration_ms),
         });
     }
-    for (id, value) in &bms.timing.bpm_defs {
+    for (id, value) in &bms.timing().bpm_defs() {
         rows.push(TimingOut {
             measure: 0,
             pos: "def".to_owned(),
@@ -783,7 +785,7 @@ pub fn timing_list(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEd
             value: value.to_string(),
         });
     }
-    for (id, value) in &bms.timing.stop_defs {
+    for (id, value) in &bms.timing().stop_defs() {
         rows.push(TimingOut {
             measure: 0,
             pos: "def".to_owned(),
@@ -791,7 +793,7 @@ pub fn timing_list(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEd
             value: value.to_string(),
         });
     }
-    for (id, value) in &bms.timing.scroll_defs {
+    for (id, value) in &bms.timing().scroll_defs() {
         rows.push(TimingOut {
             measure: 0,
             pos: "def".to_owned(),
@@ -817,12 +819,12 @@ pub fn timing_bpm(file: &Path, seed: u64, bpm: f64, out: &mut Output) -> Result<
     let mut doc = load(file, seed)?;
     doc.write_header_line("BPM", &format_bpm(bpm))?;
     doc.commit(file, move |bms| {
-        if bms.timing.bpm == Some(bpm) {
+        if bms.timing().bpm() == Some(bpm) {
             Ok(())
         } else {
             Err(format!(
                 "post-edit check: bpm is {:?}, expected {bpm}",
-                bms.timing.bpm
+                bms.timing().bpm()
             ))
         }
     })?;
@@ -1040,15 +1042,15 @@ fn allocate_def_id(doc: &BmsDoc, kind: DefKind) -> Result<String, BmsEditError> 
     let used: Vec<String> = match kind {
         DefKind::Stop => doc
             .bms
-            .timing
-            .stop_defs
+            .timing()
+            .stop_defs()
             .keys()
             .map(ToString::to_string)
             .collect(),
         DefKind::Scroll => doc
             .bms
-            .timing
-            .scroll_defs
+            .timing()
+            .scroll_defs()
             .keys()
             .map(ToString::to_string)
             .collect(),
@@ -1073,8 +1075,8 @@ pub fn defs_list(file: &Path, seed: u64, kind: &str, out: &mut Output) -> Result
     let entries: Vec<DefOut> = match kind {
         "wav" => doc
             .bms
-            .audio
-            .wav_sources
+            .audio()
+            .wav_sources()
             .iter()
             .map(|(id, source)| DefOut {
                 id: id.to_string(),
@@ -1084,8 +1086,8 @@ pub fn defs_list(file: &Path, seed: u64, kind: &str, out: &mut Output) -> Result
             .collect(),
         "bmp" => doc
             .bms
-            .visual
-            .bmp_files
+            .visual()
+            .bmp_files()
             .iter()
             .map(|(id, filename)| DefOut {
                 id: id.to_string(),
@@ -1144,10 +1146,14 @@ pub fn defs_rename(
     let exists = match kind {
         "wav" => doc
             .bms
-            .audio
-            .wav_sources
+            .audio()
+            .wav_sources()
             .contains_key(&wav_index(&from_up)?),
-        _ => doc.bms.visual.bmp_files.contains_key(&bmp_index(&from_up)?),
+        _ => doc
+            .bms
+            .visual()
+            .bmp_files()
+            .contains_key(&bmp_index(&from_up)?),
     };
     if !exists {
         return Err(BmsEditError::Usage(format!(
@@ -1159,16 +1165,16 @@ pub fn defs_rename(
     let filename = match kind {
         "wav" => doc
             .bms
-            .audio
-            .wav_sources
+            .audio()
+            .wav_sources()
             .get(&wav_index(&from_up)?)
             .and_then(WavSource::file)
             .unwrap_or_default()
             .to_owned(),
         _ => doc
             .bms
-            .visual
-            .bmp_files
+            .visual()
+            .bmp_files()
             .get(&bmp_index(&from_up)?)
             .cloned()
             .unwrap_or_default(),
@@ -1255,15 +1261,15 @@ pub fn defs_dedup(
     let defs: Vec<(String, String)> = match kind {
         "wav" => doc
             .bms
-            .audio
-            .wav_sources
+            .audio()
+            .wav_sources()
             .iter()
             .map(|(id, source)| (id.to_string(), source.file().unwrap_or_default().to_owned()))
             .collect(),
         _ => doc
             .bms
-            .visual
-            .bmp_files
+            .visual()
+            .bmp_files()
             .iter()
             .map(|(id, name)| (id.to_string(), name.clone()))
             .collect(),
@@ -1316,15 +1322,15 @@ pub fn defs_compact(
     let defs: Vec<(String, String)> = match kind {
         "wav" => doc
             .bms
-            .audio
-            .wav_sources
+            .audio()
+            .wav_sources()
             .iter()
             .map(|(id, source)| (id.to_string(), source.file().unwrap_or_default().to_owned()))
             .collect(),
         _ => doc
             .bms
-            .visual
-            .bmp_files
+            .visual()
+            .bmp_files()
             .iter()
             .map(|(id, name)| (id.to_string(), name.clone()))
             .collect(),
@@ -1378,37 +1384,41 @@ fn defs_compact_via_rewrite(
     rebuild_raw(&mut bms, &raw)?;
     let rename_map: BTreeMap<String, String> = remap.iter().cloned().collect();
     if kind == "wav" {
-        let old = bms.audio.wav_sources.clone();
-        bms.audio.wav_sources.clear();
-        for (id, name) in old {
-            let new_id = rename_map
-                .get(&id.to_string())
-                .cloned()
-                .unwrap_or_else(|| id.to_string());
-            bms.audio.wav_sources.insert(wav_index(&new_id)?, name);
+        for header in &mut bms.audio {
+            if let BmsHeaderResDefAudio::Wav { id, .. } | BmsHeaderResDefAudio::ExWav { id, .. } =
+                header
+            {
+                let new_id = rename_map
+                    .get(&id.to_string())
+                    .cloned()
+                    .unwrap_or_else(|| id.to_string());
+                *id = wav_index(&new_id)?;
+            }
         }
     } else {
-        let old = bms.visual.bmp_files.clone();
-        bms.visual.bmp_files.clear();
-        for (id, name) in old {
-            let new_id = rename_map
-                .get(&id.to_string())
-                .cloned()
-                .unwrap_or_else(|| id.to_string());
-            bms.visual.bmp_files.insert(bmp_index(&new_id)?, name);
+        for header in &mut bms.visual {
+            if let BmsHeaderResDefVisual::Bmp { id, .. } | BmsHeaderResDefVisual::ExBmp { id, .. } =
+                header
+            {
+                let new_id = rename_map
+                    .get(&id.to_string())
+                    .cloned()
+                    .unwrap_or_else(|| id.to_string());
+                *id = bmp_index(&new_id)?;
+            }
         }
     }
     let text = bmsrs::raw::bms::writer::Writer::write(&bms);
     let rebuilt = BmsDoc::from_bytes(text.clone().into_bytes(), seed)?;
     let before_count = if kind == "wav" {
-        doc.bms.audio.wav_sources.len()
+        doc.bms.audio().wav_sources().len()
     } else {
-        doc.bms.visual.bmp_files.len()
+        doc.bms.visual().bmp_files().len()
     };
     let after_count = if kind == "wav" {
-        rebuilt.bms.audio.wav_sources.len()
+        rebuilt.bms.audio().wav_sources().len()
     } else {
-        rebuilt.bms.visual.bmp_files.len()
+        rebuilt.bms.visual().bmp_files().len()
     };
     if after_count < before_count {
         return Err(BmsEditError::Verify("compact lost definitions".to_owned()));
@@ -1602,7 +1612,7 @@ fn rebuild_raw(
     bms: &mut Bms,
     raw: &BTreeMap<u16, BTreeMap<BmsChannel, Vec<String>>>,
 ) -> Result<(), BmsEditError> {
-    let base = bms.gameplay.base.unwrap_or(BmsBase::Base36);
+    let base = bms.gameplay().base().unwrap_or(BmsBase::Base36);
     let mut builder = MessagesBuilder::new();
     for (measure, channels) in raw {
         for (channel, bodies) in channels {
@@ -1819,7 +1829,7 @@ pub fn lint(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEditError
     let bms = &doc.bms;
     let refs = reference_counts(&doc);
     let mut findings: Vec<serde_json::Value> = Vec::new();
-    for (id, source) in &bms.audio.wav_sources {
+    for (id, source) in &bms.audio().wav_sources() {
         if refs.get(&id.to_string()).copied().unwrap_or(0) == 0 {
             findings.push(serde_json::json!({
                 "kind": "unused-def",
@@ -1830,7 +1840,7 @@ pub fn lint(file: &Path, seed: u64, out: &mut Output) -> Result<(), BmsEditError
             }));
         }
     }
-    for (id, name) in &bms.visual.bmp_files {
+    for (id, name) in &bms.visual().bmp_files() {
         if refs.get(&id.to_string()).copied().unwrap_or(0) == 0 {
             findings.push(serde_json::json!({
                 "kind": "unused-def",

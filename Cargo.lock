@@ -94,10 +94,7 @@ dependencies = [
 [[package]]
 name = "bmsrs"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "828bdb3261791a2b0dcd58b79047dd7afbbcf99904ad83612489d5aafb12480e"
 dependencies = [
- "bmsrs-bms-analysis",
  "bmsrs-bms-model",
  "bmsrs-bms-parser",
  "bmsrs-bms-processor",
@@ -114,21 +111,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmsrs-bms-analysis"
-version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81f5be57027230017543a7c464b0cb72385c6f4708a4252c4189c681ba6acc10"
-dependencies = [
- "bmsrs-bms-syntax",
- "bmsrs-bms-values",
- "bmsrs-pipeline",
-]
-
-[[package]]
 name = "bmsrs-bms-model"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db502118d20e2bae50e45b68d0fbda13e055a8d89141bd289003b384a96d5e3b"
 dependencies = [
  "bmsrs-bms-values",
  "bmsrs-pipeline",
@@ -138,8 +122,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bms-parser"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db34658be118caaf89ab8859b1b84d1648870c1d337436a2b752cee24621ed28"
 dependencies = [
  "bmsrs-bms-model",
  "bmsrs-bms-syntax",
@@ -151,8 +133,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bms-processor"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8abc6cb2670bee8ce5ea0f9db343f21d9c0b543d43604c9a3934ca98a39d2227"
 dependencies = [
  "bmsrs-bms-model",
  "bmsrs-bms-values",
@@ -164,8 +144,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bms-syntax"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11400605dd862589e5da582b447e43d7c17ab3f562ce34db29bc2eaab6690d87"
 dependencies = [
  "bmsrs-pipeline",
  "bmsrs-source",
@@ -176,8 +154,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bms-values"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d78de36b692ffce645ff10a9f8ad9ff90f57675f0c0251108b15816460739aaa"
 dependencies = [
  "bmsrs-bms-values-derive",
  "bmsrs-pipeline",
@@ -188,8 +164,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bms-values-derive"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "055a042cae8cd24c18b407199973bcff662f7c6e3fcab1ba22e606aa22dc9e8d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -199,8 +173,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bms-writer"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0eed179ddb27e2cb4ec688b9d25c6f7da3acf8a39071691f8f232966a740978"
 dependencies = [
  "bmsrs-bms-model",
  "bmsrs-bms-values",
@@ -209,8 +181,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bmson-model"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39a45bad30f01fe22941b1640b3ac0223d13725a217a620f257be0ca1dde84e4"
 dependencies = [
  "derive_more",
  "serde",
@@ -222,8 +192,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-bmson-processor"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2031b4259c0539ab3e03a5a3579a27981df0ff5ae8db89e2a2d7c784c063c53e"
 dependencies = [
  "bmsrs-bmson-model",
  "bmsrs-chart",
@@ -234,20 +202,14 @@ dependencies = [
 [[package]]
 name = "bmsrs-chart"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ef583c44cb2cb9f4bf2fef02bfc3611209602a7435fa22430e54f5054557f34"
 
 [[package]]
 name = "bmsrs-pipeline"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6c18af3402f190b6d63d3d1cd86f421fab3289bf03852c58ff99350263dbca5"
 
 [[package]]
 name = "bmsrs-player"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88c401a89d48796912ff60b3f8266e919d6cdbb8238494bb014fc7ce784a6e7e"
 dependencies = [
  "bmsrs-chart",
 ]
@@ -255,8 +217,6 @@ dependencies = [
 [[package]]
 name = "bmsrs-source"
 version = "0.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "974fc1b987005856dac489f498731e86637c78390f5d4b6de957206b48872048"
 dependencies = [
  "encoding_rs",
  "thiserror",
