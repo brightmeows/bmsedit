@@ -7,10 +7,9 @@
 
 use std::path::{Path, PathBuf};
 
+use bmsrs::pipeline::DiagnosticCode;
 use bmsrs::raw::bms::model::Bms;
-use bmsrs::raw::bms::parser::{
-    BmsParser, Diagnostic as BmsParseWarning, DiagnosticKind as BmsParseWarningKind, LineToken,
-};
+use bmsrs::raw::bms::parser::{BmsParser, Diagnostic as BmsParseWarning, LineToken};
 use bmsrs::raw::bms::syntax::SourceFile;
 use bmsrs::raw::bms::values::{BmsHeader, BmsMessage, BmsToken};
 use bmsrs::raw::source::{Document, LineEdit};
@@ -69,28 +68,35 @@ impl BmsDoc {
             BmsParser::parse_document(&document, &mut |max| rng.random_range(1..=max));
         let (bms, mut warnings) =
             match document_result {
-                Ok(parsed_document) => (
-                    parsed_document.bms,
-                    parsed_document
-                        .warnings
-                        .iter()
-                        .map(format_warning)
-                        .collect::<Vec<_>>(),
-                ),
-                Err(warning) if matches!(warning.kind, BmsParseWarningKind::Decode(_)) => {
+                Ok(parsed_document) => {
+                    let file = parse.source_file();
+                    (
+                        parsed_document.bms,
+                        parsed_document
+                            .warnings
+                            .iter()
+                            .map(|warning| format_warning(warning, &file))
+                            .collect::<Vec<_>>(),
+                    )
+                }
+                Err(warning) if warning.code() == DiagnosticCode::Decode => {
                     // 保留旧行为：坏编码行跳过，其余行继续构建。
                     let mut fallback_rng = StdRng::seed_from_u64(seed);
                     let fallback_parsed = BmsParser::parse(&parse.source_file(), &mut |max| {
                         fallback_rng.random_range(1..=max)
                     });
-                    let mut warnings = vec![format_warning(&warning)];
+                    let file = parse.source_file();
+                    let mut warnings = vec![format_warning(&warning, &file)];
                     warnings.extend(line_token_warnings(&line_tokens));
                     warnings.extend(parse.errors().iter().map(|error| {
                         format!("syntax at {:?}: {}", error.range(), error.message())
                     }));
                     (fallback_parsed.bms, warnings)
                 }
-                Err(warning) => return Err(BmsEditError::Parse(format_warning(&warning))),
+                Err(warning) => {
+                    let file = parse.source_file();
+                    return Err(BmsEditError::Parse(format_warning(&warning, &file)));
+                }
             };
         warnings.extend(branch_warnings(&line_tokens));
         Ok(Self {
@@ -487,11 +493,13 @@ fn line_token_warnings(tokens: &[LineToken]) -> Vec<String> {
         .collect()
 }
 
-/// 格式化解析警告。
-fn format_warning(warning: &BmsParseWarning) -> String {
-    match &warning.kind {
-        BmsParseWarningKind::Tokenize(error) => format!("line {}: skipped ({error})", warning.line),
-        BmsParseWarningKind::Decode(error) => format!("line {}: {error}", warning.line),
-        BmsParseWarningKind::Cst { message, .. } => format!("line {}: {message}", warning.line),
+/// 格式化解析警告；行号由 CST 从字节区间推导。
+fn format_warning(warning: &BmsParseWarning, file: &SourceFile) -> String {
+    let line = file
+        .line_number_at(warning.range().start())
+        .map_or(1, std::num::NonZeroUsize::get);
+    match warning.code() {
+        DiagnosticCode::Tokenize => format!("line {line}: skipped ({})", warning.message()),
+        _ => format!("line {line}: {}", warning.message()),
     }
 }
