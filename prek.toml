@@ -1,0 +1,81 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "cargo-fmt",
+    name = "cargo fmt",
+    entry = "cargo fmt --all --check",
+    language = "system",
+    types = ["rust"],
+    pass_filenames = false
+  }
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "cargo-clippy",
+    name = "cargo clippy",
+    entry = "cargo clippy --all-targets -- -D warnings",
+    language = "system",
+    types = ["rust"],
+    pass_filenames = false
+  }
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "cargo-doc",
+    name = "cargo doc",
+    entry = """bash -c 'RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --quiet'""",
+    language = "system",
+    types = ["rust"],
+    pass_filenames = false
+  }
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "no-comment-decorations",
+    name = "no decorative comment patterns",
+    entry = '''bash -c '! rg -l "^\s*//\s*[-=/*#~+—─━]{2,}" "$@"' _''',
+    language = "system",
+    types = ["rust"]
+  }
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "no-confusable-unicode",
+    name = "no confusable Unicode dashes/spaces (use ASCII instead)",
+    entry = '''
+bash -c '! rg -l -e "$(printf "\xe2\x80\x90")" -e "$(printf "\xe2\x80\x91")" -e "$(printf "\xe2\x80\x92")" -e "$(printf "\xe2\x88\x92")" -e "$(printf "\xc2\xa0")"    -e "$(printf "\xe2\x80\xaf")" -e "$(printf "\xe2\x80\x8b")" -e "$(printf "\xef\xbb\xbf")" "$@"' _
+''',
+    language = "system",
+    types = ["text"]
+  }
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "no-module-level-expect-allow",
+    name = "no module-level",
+    entry = '''bash -c '! rg -l "^\s*#!\[(expect|allow)\(" "$@"' _''',
+    language = "system",
+    types = ["rust"],
+    exclude = "^(.*/)?(tests|benches|examples)/.*$"
+  }
+]
