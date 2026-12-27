@@ -13,10 +13,6 @@ updates:
     open-pull-requests-limit: 20
     commit-message:
       prefix: "ci"
-    groups:
-      github-actions:
-        patterns:
-          - "*"
     ignore:
       # dtolnay/rust-toolchain@<version> 与 Cargo.toml 的 rust-version 同步手改。
       - dependency-name: "dtolnay/rust-toolchain"
@@ -33,7 +29,3 @@ updates:
     open-pull-requests-limit: 20
     commit-message:
       prefix: "deps"
-    groups:
-      cargo:
-        patterns:
-          - "*"
